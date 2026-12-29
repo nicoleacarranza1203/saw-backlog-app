@@ -161,7 +161,18 @@
   </style>
 </head>
 <body>
-<div class="app">
+<div id="login" style="display:none;max-width:340px;margin:80px auto;padding:0 16px;">
+  <form class="card" id="login-form">
+    <h1>⚙️ Saw Cutting Backlog</h1>
+    <label for="login-pass">Team password (same as the Bergsen Portal)</label>
+    <input type="password" id="login-pass" autocomplete="current-password" style="width:100%;margin:6px 0 10px;padding:9px;font-size:14px;border:1px solid #ddd;border-radius:8px;">
+    <button type="submit" id="login-btn" style="width:100%;padding:10px;background:#1a1a1a;color:#fff;border:none;border-radius:8px;font-size:14px;cursor:pointer;">Sign in</button>
+    <div id="login-err" style="color:#991B1B;font-size:12px;margin-top:8px;min-height:16px;"></div>
+    <div style="color:#666;font-size:12px;">This browser stays signed in until you press Sign out.</div>
+  </form>
+</div>
+<div class="app" id="app" style="display:none;">
+  <button id="sign-out" style="float:right;background:none;border:none;color:#666;font-size:12px;cursor:pointer;padding:4px;">Sign out</button>
   <h1>⚙️ Saw Cutting Backlog</h1>
 
   <!-- Desktop tab bar -->
@@ -430,6 +441,7 @@
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
 import { getFirestore, collection, addDoc, doc, updateDoc, deleteDoc, onSnapshot, query, writeBatch, getDoc, setDoc } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 
 // =============================================
 // PASTE YOUR FIREBASE CONFIG HERE
@@ -446,6 +458,9 @@ const firebaseConfig = {
 
 const firebaseApp = initializeApp(firebaseConfig);
 const db = getFirestore(firebaseApp);
+const auth = getAuth(firebaseApp);
+// Shared team account. The database rules (firestore.rules) only accept this address, and the Bergsen Portal uses it too.
+const TEAM_EMAIL = 'portal-team@bergsen.com';
 const jobsRef = collection(db, 'jobs');
 const sawSettingsRef = doc(db, 'saw_settings', 'config');
 
@@ -1779,16 +1794,43 @@ window.confirmImport=async function(){
   }
 };
 // ── END PASTE IMPORT ───────────────────────────────────────
-const q = query(jobsRef);
-onSnapshot(q, (snapshot) => {
-  jobs = snapshot.docs.map(d => ({ ...d.data(), docId: d.id }));
-  jobs.sort((a,b)=>(a.added||0)-(b.added||0));
-  if(!isEditing) renderAll();
-  resumeRunningTimers();
+function startApp(){
+  document.getElementById('login').style.display='none';
+  document.getElementById('app').style.display='';
+  onSnapshot(query(jobsRef), (snapshot) => {
+    jobs = snapshot.docs.map(d => ({ ...d.data(), docId: d.id }));
+    jobs.sort((a,b)=>(a.added||0)-(b.added||0));
+    if(!isEditing) renderAll();
+    resumeRunningTimers();
+  }, err => {
+    console.error(err);
+    document.getElementById('metrics').textContent='The jobs could not be loaded: '+err.message;
+  });
+  // Load saved settings (Via options, Operator initials)
+  loadSawSettings();
+}
+
+let appStarted = false;
+onAuthStateChanged(auth, user => {
+  if(user){ appStarted = true; startApp(); }
+  else if(appStarted) location.reload(); // drops the jobs and live updates
+  else document.getElementById('login').style.display='block';
 });
 
-// Load saved settings (Via options, Operator initials)
-loadSawSettings();
+document.getElementById('sign-out').onclick = () => signOut(auth);
+document.getElementById('login-form').onsubmit = async e => {
+  e.preventDefault();
+  const err=document.getElementById('login-err'), btn=document.getElementById('login-btn');
+  err.textContent=''; btn.disabled=true;
+  try{
+    await signInWithEmailAndPassword(auth, TEAM_EMAIL, document.getElementById('login-pass').value);
+  } catch(ex){
+    console.error(ex);
+    err.textContent = ['auth/invalid-credential','auth/wrong-password','auth/user-not-found','auth/missing-password'].includes(ex.code) ? 'Incorrect password.'
+      : ex.code==='auth/too-many-requests' ? 'Too many tries. Wait a few minutes and try again.'
+      : 'Could not sign in: '+ex.message;
+  } finally { btn.disabled=false; }
+};
 </script>
 </body>
 </html>
