@@ -807,6 +807,9 @@ function renderOperator(){
                 <button class="btn" id="pull-pause-${j.docId}" style="font-size:11px;padding:4px 10px;background:#B45309;color:#fff;border-color:#B45309;${j.pullRunning?'':'display:none'}" onclick="window.pausePullTimer('${j.docId}')">⏸ Pause</button>
                 <button class="btn" style="font-size:11px;padding:4px 10px;" onclick="window.resetPullTimer('${j.docId}')">↺ Reset</button>
               </div>
+              <label style="display:flex;align-items:center;gap:6px;margin-top:8px;font-size:11px;color:#C2410C;font-weight:500;">Actual pull
+                <input type="number" inputmode="decimal" min="0" step="any" placeholder="min" id="pull-manual-${j.docId}" value="${manualMinutes(j,'pull')}" onfocus="window.setEditingTrue()" onblur="window.setEditingFalse()" onkeydown="if(event.key==='Enter')this.blur()" onchange="window.saveManualTime('${j.docId}','pull')" style="font-size:14px;padding:6px 8px;width:80px;"> min
+              </label>
             </div>
             <!-- Saw Timer -->
             <div style="flex:1;min-width:160px;padding:10px 12px;background:#EFF6FF;border:1px solid #BFDBFE;border-radius:8px;">
@@ -817,6 +820,9 @@ function renderOperator(){
                 <button class="btn" id="timer-pause-${j.docId}" style="font-size:11px;padding:4px 10px;background:#B45309;color:#fff;border-color:#B45309;${j.timerRunning?'':'display:none'}" onclick="window.pauseTimer('${j.docId}')">⏸ Pause</button>
                 <button class="btn" id="timer-reset-${j.docId}" style="font-size:11px;padding:4px 10px;" onclick="window.resetTimer('${j.docId}')">↺ Reset</button>
               </div>
+              <label style="display:flex;align-items:center;gap:6px;margin-top:8px;font-size:11px;color:#1E40AF;font-weight:500;">Actual cut
+                <input type="number" inputmode="decimal" min="0" step="any" placeholder="min" id="saw-manual-${j.docId}" value="${manualMinutes(j,'saw')}" onfocus="window.setEditingTrue()" onblur="window.setEditingFalse()" onkeydown="if(event.key==='Enter')this.blur()" onchange="window.saveManualTime('${j.docId}','saw')" style="font-size:14px;padding:6px 8px;width:80px;"> min
+              </label>
             </div>
             <!-- Total -->
             <div style="min-width:120px;padding:10px 12px;background:#F0FDF4;border:1px solid #86EFAC;border-radius:8px;display:flex;flex-direction:column;justify-content:center;">
@@ -856,11 +862,11 @@ function renderOperator(){
         <div style="display:flex;align-items:center;gap:16px;padding:8px 12px;background:#f0faf6;border-radius:8px;margin-bottom:12px;flex-wrap:wrap;">
           <div style="display:flex;align-items:center;gap:6px;">
             <span style="font-size:11px;color:#C2410C;font-weight:500;">🔧 Pull:</span>
-            <span style="font-size:14px;font-weight:600;font-variant-numeric:tabular-nums;color:#C2410C;">${formatTimer(lines.reduce((a,l)=>{if(l.pullRunning)return a+(l.pullElapsed||0)+(Date.now()-(l.pullStart||Date.now()));return a+(l.pullElapsed||0);},0))}</span>
+            <span style="font-size:14px;font-weight:600;font-variant-numeric:tabular-nums;color:#C2410C;" id="order-pull-${orderKey}">${formatTimer(lines.reduce((a,l)=>{if(l.pullRunning)return a+(l.pullElapsed||0)+(Date.now()-(l.pullStart||Date.now()));return a+(l.pullElapsed||0);},0))}</span>
           </div>
           <div style="display:flex;align-items:center;gap:6px;">
             <span style="font-size:11px;color:#1E40AF;font-weight:500;">⚙️ Saw:</span>
-            <span style="font-size:14px;font-weight:600;font-variant-numeric:tabular-nums;color:#1E40AF;">${formatTimer(totalElapsed)}</span>
+            <span style="font-size:14px;font-weight:600;font-variant-numeric:tabular-nums;color:#1E40AF;" id="order-saw-${orderKey}">${formatTimer(totalElapsed)}</span>
           </div>
           <div style="display:flex;align-items:center;gap:6px;">
             <span style="font-size:11px;color:#065F46;font-weight:500;">Total:</span>
@@ -911,6 +917,9 @@ function renderOperator(){
                       <button id="pull-pause-${j.docId}" style="font-size:10px;padding:2px 5px;border:1px solid #B45309;background:#B45309;color:#fff;border-radius:4px;cursor:pointer;${j.pullRunning?'':'display:none'}" onclick="window.pausePullTimer('${j.docId}')">⏸</button>
                       <button style="font-size:10px;padding:2px 4px;border:1px solid #d0d0d0;background:#fff;border-radius:4px;cursor:pointer;" onclick="window.resetPullTimer('${j.docId}')">↺</button>
                     </div>
+                    <div style="display:flex;align-items:center;gap:4px;margin-top:4px;font-size:10px;color:#C2410C;">
+                      <input type="number" inputmode="decimal" min="0" step="any" placeholder="min" aria-label="Actual pull time in minutes" title="Actual pull time in minutes" id="pull-manual-${j.docId}" value="${manualMinutes(j,'pull')}" onfocus="window.setEditingTrue()" onblur="window.setEditingFalse()" onkeydown="if(event.key==='Enter')this.blur()" onchange="window.saveManualTime('${j.docId}','pull')" style="font-size:12px;padding:4px 6px;border:1px solid #d0d0d0;border-radius:4px;width:64px;"> min
+                    </div>
                   </td>
                   <!-- SAW TIMER -->
                   <td style="padding:4px 6px;background:#EFF6FF;">
@@ -918,6 +927,9 @@ function renderOperator(){
                       <span id="timer-display-${j.docId}" style="font-size:11px;font-variant-numeric:tabular-nums;min-width:48px;font-weight:500;${j.timerRunning?'color:#1E40AF':'color:#999'}">${formatTimer(j.timerElapsed||0)}</span>
                       <button id="timer-start-${j.docId}" style="font-size:10px;padding:2px 5px;border:1px solid #1E40AF;background:#1E40AF;color:#fff;border-radius:4px;cursor:pointer;${j.timerRunning?'display:none':''}" onclick="window.startTimer('${j.docId}')">▶</button>
                       <button id="timer-pause-${j.docId}" style="font-size:10px;padding:2px 5px;border:1px solid #B45309;background:#B45309;color:#fff;border-radius:4px;cursor:pointer;${j.timerRunning?'':'display:none'}" onclick="window.pauseTimer('${j.docId}')">⏸</button>
+                    </div>
+                    <div style="display:flex;align-items:center;gap:4px;margin-top:4px;font-size:10px;color:#1E40AF;">
+                      <input type="number" inputmode="decimal" min="0" step="any" placeholder="min" aria-label="Actual cut time in minutes" title="Actual cut time in minutes" id="saw-manual-${j.docId}" value="${manualMinutes(j,'saw')}" onfocus="window.setEditingTrue()" onblur="window.setEditingFalse()" onkeydown="if(event.key==='Enter')this.blur()" onchange="window.saveManualTime('${j.docId}','saw')" style="font-size:12px;padding:4px 6px;border:1px solid #d0d0d0;border-radius:4px;width:64px;"> min
                     </div>
                   </td>
                   <!-- TOTAL -->
@@ -1100,6 +1112,7 @@ window.removeOrder=async function(orderKey){
 };
 
 window.completeJob=async function(docId){
+  finishManualEntry(docId);
   const j=jobs.find(j=>j.docId===docId);
   if(!j) return;
   let actualTime=j.timerElapsed||0;
@@ -1482,7 +1495,7 @@ function tickTimer(docId){
       if(l.timerRunning) return a+(l.timerElapsed||0)+(now-(l.timerStart||now));
       return a+(l.timerElapsed||0);
     },0);
-    orderTimerEl.textContent=formatTimer(total);
+    updateOrderTotals(orderKey);
     const collapsedOrder=document.getElementById('collapsed-timer-'+orderKey);
     if(collapsedOrder) collapsedOrder.textContent='● '+formatTimer(total);
   }
@@ -1490,6 +1503,7 @@ function tickTimer(docId){
 
 // ── PULL TIMER ────────────────────────────────────────────
 window.startPullTimer=async function(docId){
+  finishManualEntry(docId);
   const j=jobs.find(j=>j.docId===docId);
   if(!j)return;
   if(j.pullRunning)return;
@@ -1501,6 +1515,7 @@ window.startPullTimer=async function(docId){
 };
 
 window.pausePullTimer=async function(docId){
+  finishManualEntry(docId);
   const j=jobs.find(j=>j.docId===docId);
   if(!j||!j.pullRunning)return;
   const now=Date.now();
@@ -1511,6 +1526,8 @@ window.pausePullTimer=async function(docId){
 };
 
 window.resetPullTimer=async function(docId){
+  clearTimeout(renderDebounce);
+  isEditing=false;
   clearInterval(pullTimerIntervals[docId]);
   delete pullTimerIntervals[docId];
   await updateDoc(doc(db,'jobs',docId),{pullRunning:false,pullElapsed:0,pullStart:null});
@@ -1528,10 +1545,80 @@ function tickPullTimer(docId){
   const sawElapsed=j.timerRunning?(j.timerElapsed||0)+(now-(j.timerStart||now)):(j.timerElapsed||0);
   const td=document.getElementById('total-display-'+docId);
   if(td)td.textContent=formatTimer(elapsed+sawElapsed);
+  updateOrderTotals(j.orderKey||j.order);
 }
+
+// ── MANUAL TIME ENTRY ─────────────────────────────────────
+// For when nobody started the timer: type minutes instead. The value replaces
+// the timer's time (and stops it if running), so totals and history just work.
+const TIME_FIELDS = {
+  pull:{running:'pullRunning',elapsed:'pullElapsed',start:'pullStart',display:'pull-display-',startBtn:'pull-start-',pauseBtn:'pull-pause-',intervals:()=>pullTimerIntervals},
+  saw:{running:'timerRunning',elapsed:'timerElapsed',start:'timerStart',display:'timer-display-',startBtn:'timer-start-',pauseBtn:'timer-pause-',intervals:()=>timerIntervals}
+};
+
+function currentElapsed(j,kind){
+  const f=TIME_FIELDS[kind];
+  return (j[f.elapsed]||0)+(j[f.running]?Date.now()-(j[f.start]||Date.now()):0);
+}
+
+function manualMinutes(j,kind){
+  const f=TIME_FIELDS[kind];
+  if(j[f.running]||!j[f.elapsed]) return '';
+  return Math.round(j[f.elapsed]/6000)/10;
+}
+
+function updateOrderTotals(orderKey){
+  const lines=jobs.filter(l=>l.status!=='done'&&(opSawFilter==='all'||l.saw===opSawFilter)&&(l.orderKey||l.order)===orderKey);
+  const pull=lines.reduce((a,l)=>a+currentElapsed(l,'pull'),0);
+  const saw=lines.reduce((a,l)=>a+currentElapsed(l,'saw'),0);
+  const set=(id,ms)=>{const el=document.getElementById(id+orderKey);if(el)el.textContent=formatTimer(ms);};
+  set('order-pull-',pull);
+  set('order-saw-',saw);
+  set('order-timer-',pull+saw);
+}
+
+window.saveManualTime=async function(docId,kind){
+  const f=TIME_FIELDS[kind];
+  const j=jobs.find(j=>j.docId===docId);
+  const input=document.getElementById(kind+'-manual-'+docId);
+  if(!j||!input||input.value===input.defaultValue) return;
+  const mins=Number(input.value);
+  if(!input.validity.valid||!Number.isFinite(mins)||mins<0){input.value=input.defaultValue;return;}
+  input.defaultValue=input.value;
+  const updates={[f.running]:false,[f.elapsed]:Math.round(mins*60000),[f.start]:null};
+  clearInterval(f.intervals()[docId]);
+  delete f.intervals()[docId];
+  // Update this screen right away; a full re-render would close the keyboard mid-entry
+  Object.assign(j,updates);
+  const show=(id,on)=>{const el=document.getElementById(id+docId);if(el)el.style.display=on?'':'none';};
+  show(f.startBtn,true);
+  show(f.pauseBtn,false);
+  const disp=document.getElementById(f.display+docId);
+  if(disp){disp.textContent=formatTimer(j[f.elapsed]);disp.style.color='#999';}
+  const total=document.getElementById('total-display-'+docId);
+  if(total) total.textContent=formatTimer(currentElapsed(j,'pull')+currentElapsed(j,'saw'));
+  updateOrderTotals(j.orderKey||j.order);
+  try{
+    await updateDoc(doc(db,'jobs',docId),updates);
+  } catch(err){
+    console.error('Manual time save failed:',err);
+    alert('That time did not save. Check the connection and enter it again.');
+  }
+};
+
+// Tapping a button can skip the field's change event on tablets, so save anything
+// still typed in, then let the screen refresh again.
+function finishManualEntry(docId){
+  window.saveManualTime(docId,'pull');
+  window.saveManualTime(docId,'saw');
+  clearTimeout(renderDebounce);
+  isEditing=false;
+}
+// ── END MANUAL TIME ENTRY ──────────────────────────────────
 // ── END PULL TIMER ─────────────────────────────────────────
 
 window.startTimer=async function(docId){
+  finishManualEntry(docId);
   const j=jobs.find(j=>j.docId===docId);
   if(!j||j.timerRunning) return;
   const now=Date.now();
@@ -1549,6 +1636,7 @@ window.startTimer=async function(docId){
 };
 
 window.pauseTimer=async function(docId){
+  finishManualEntry(docId);
   const j=jobs.find(j=>j.docId===docId);
   if(!j||!j.timerRunning) return;
   const now=Date.now();
@@ -1564,6 +1652,8 @@ window.pauseTimer=async function(docId){
 
 window.resetTimer=async function(docId){
   if(!confirm('Reset this timer to zero?')) return;
+  clearTimeout(renderDebounce);
+  isEditing=false;
   clearInterval(timerIntervals[docId]);
   delete timerIntervals[docId];
   await updateDoc(doc(db,'jobs',docId),{timerRunning:false, timerElapsed:0, timerStart:null, actualTime:null});
