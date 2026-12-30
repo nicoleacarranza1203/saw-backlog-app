@@ -75,7 +75,9 @@
     .status-btn.sel-hold{background:#FEE2E2;color:#991B1B;border-color:#FCA5A5;}
     .rush-toggle{display:flex;align-items:center;gap:8px;padding:8px 12px;border:1px solid #F09595;border-radius:6px;background:#FFF8F8;cursor:pointer;font-size:13px;color:#A32D2D;font-family:inherit;margin-top:10px;width:100%;}
     .rush-toggle input{width:16px;height:16px;accent-color:#E24B4A;cursor:pointer;flex-shrink:0;}
-    .history-row{display:grid;grid-template-columns:90px 90px 1fr 70px 70px;gap:8px;padding:8px 0;border-bottom:1px solid #f0f0f0;font-size:12px;align-items:center;}
+    #archive-table{font-size:12px;}
+    #archive-table th,#archive-table td{padding:8px 4px;}
+    .history-row{display:grid;grid-template-columns:90px 80px 1fr 62px 62px 62px 66px;gap:8px;padding:8px 0;border-bottom:1px solid #f0f0f0;font-size:12px;align-items:center;}
     .history-row:last-child{border-bottom:none;}
     .history-head{font-weight:500;font-size:11px;color:#666;}
     .progress-row{display:flex;align-items:center;gap:8px;margin-top:10px;padding-top:10px;border-top:1px solid #ebebeb;}
@@ -129,8 +131,11 @@
       .job-table td:nth-child(n+5):not(:nth-child(9)):not(:nth-child(10)):not(:nth-child(11)):not(:nth-child(12)){display:none;}
 
       /* History rows: 3 columns */
-      .history-row{grid-template-columns:80px 70px 1fr;font-size:12px;}
-      .history-row span:nth-child(4),.history-row span:nth-child(5){display:none;}
+      .history-row{grid-template-columns:80px 70px 1fr 62px;font-size:12px;}
+      .history-row>span:nth-child(4),.history-row>span:nth-child(5),.history-row>span:nth-child(7){display:none;}
+      #archive-table{min-width:640px;}
+      #archive-table th:nth-child(10),#archive-table td:nth-child(10){display:none;}
+      #archive-table th:nth-child(13),#archive-table td:nth-child(13),#archive-table th:nth-child(14),#archive-table td:nth-child(14){display:table-cell;}
 
       /* Archive filters: single column */
       #tab-archive .card > div:nth-child(2),
@@ -325,9 +330,9 @@
     <div class="card">
       <div style="font-weight:500;font-size:13px;margin-bottom:4px;">Today's completed jobs</div>
       <div style="font-size:12px;color:#666;margin-bottom:14px;" id="hist-date"></div>
-      <div class="metric-grid" id="hist-metrics" style="grid-template-columns:repeat(3,minmax(0,1fr));"></div>
+      <div class="metric-grid" id="hist-metrics"></div>
       <div>
-        <div class="history-row history-head"><span>Order #</span><span>Saw</span><span>Customer / Material</span><span>Cut time</span><span>Completed</span></div>
+        <div class="history-row history-head"><span>Order #</span><span>Saw</span><span>Customer / Material</span><span>Pull</span><span>Cut</span><span>Total</span><span>Completed</span></div>
         <div id="hist-rows"></div>
       </div>
     </div>
@@ -367,9 +372,9 @@
       <!-- Results -->
       <div style="overflow-x:auto;">
         <table class="job-table" id="archive-table">
-          <colgroup><col style="width:88px"><col style="width:82px"><col style="width:95px"><col style="width:105px"><col style="width:46px"><col style="width:80px"><col style="width:80px"><col style="width:36px"><col style="width:36px"><col style="width:52px"><col style="width:82px"><col style="width:76px"></colgroup>
+          <colgroup><col style="width:62px"><col style="width:64px"><col style="width:76px"><col style="width:80px"><col style="width:36px"><col style="width:56px"><col style="width:64px"><col style="width:64px"><col style="width:64px"><col style="width:32px"><col style="width:32px"><col style="width:48px"><col style="width:64px"><col style="width:92px"></colgroup>
           <thead><tr>
-            <th>Order #</th><th>Saw</th><th>Customer</th><th>Part #</th><th>Qty</th><th>Est. (min)</th><th>Actual (min)</th><th>SP</th><th>Op</th><th>Risk</th><th>Completed</th><th></th>
+            <th>Order #</th><th>Saw</th><th>Customer</th><th>Part #</th><th>Qty</th><th>Est. (min)</th><th>Pull</th><th>Cut</th><th>Total</th><th>SP</th><th>Op</th><th>Risk</th><th>Completed</th><th></th>
           </tr></thead>
           <tbody id="archive-rows"></tbody>
         </table>
@@ -984,18 +989,28 @@ function getLastBusinessDayStart(){
   return d.getTime();
 }
 
+// Actual times for a completed job. Jobs from before the pull timer have cut time only.
+function actualTimes(j){
+  const pull=j.pullActual||0, cut=j.actualTime||0;
+  return {pull,cut,total:pull+cut};
+}
+function sumActual(list){
+  return list.map(actualTimes).reduce((a,t)=>({pull:a.pull+t.pull,cut:a.cut+t.cut,total:a.total+t.total}),{pull:0,cut:0,total:0});
+}
+const timeOrDash=ms=>ms?formatTimer(ms):'—';
+
 function renderHistory(){
   const today=new Date();
   document.getElementById('hist-date').textContent=today.toLocaleDateString([],{weekday:'long',month:'long',day:'numeric',year:'numeric'});
   const bizDayStart=getLastBusinessDayStart();
   const done=jobs.filter(j=>j.status==='done'&&j.completedAt&&j.completedAt>=bizDayStart);
-  // Use actual timer time if available, fall back to estimated
-  const totalActual=done.reduce((a,j)=>a+(j.actualTime||0),0);
-  const hasActual=done.some(j=>j.actualTime>0);
+  const sums=sumActual(done);
   const rushDone=done.filter(j=>j.rush).length;
   document.getElementById('hist-metrics').innerHTML=`
     <div class="metric"><div class="metric-label">Completed today</div><div class="metric-val ok">${done.length}</div></div>
-    <div class="metric"><div class="metric-label">Total actual cut time</div><div class="metric-val">${hasActual?formatTimer(totalActual):'—'}</div></div>
+    <div class="metric"><div class="metric-label">Actual pull time</div><div class="metric-val">${timeOrDash(sums.pull)}</div></div>
+    <div class="metric"><div class="metric-label">Actual cut time</div><div class="metric-val">${timeOrDash(sums.cut)}</div></div>
+    <div class="metric"><div class="metric-label">Total actual time</div><div class="metric-val">${timeOrDash(sums.total)}</div></div>
     <div class="metric"><div class="metric-label">Rush completed</div><div class="metric-val">${rushDone}</div></div>
   `;
   const rows=document.getElementById('hist-rows');
@@ -1005,7 +1020,9 @@ function renderHistory(){
       <span style="font-weight:500;">${j.order}${j.rush?' '+rushBadge():''}</span>
       <span>${j.saw}</span>
       <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${j.customer} · ${j.material}</span>
-      <span>${j.actualTime?formatTimer(j.actualTime):'—'}</span>
+      <span>${timeOrDash(actualTimes(j).pull)}</span>
+      <span>${timeOrDash(actualTimes(j).cut)}</span>
+      <span>${timeOrDash(actualTimes(j).total)}</span>
       <span style="color:#666;">${j.completedAt?new Date(j.completedAt).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}):'-'}</span>
     </div>
     <div style="display:flex;justify-content:space-between;align-items:center;padding:0 0 8px 2px;border-bottom:1px solid #f0f0f0;margin-bottom:4px;">
@@ -1430,12 +1447,13 @@ function renderArchive(){
 
   const totalMinsArchive = archived.reduce((a,j)=>a+Number(j.time||0),0);
   const rushCount = archived.filter(j=>j.rush).length;
+  const archSums = sumActual(archived);
   document.getElementById('archive-summary').textContent =
-    archived.length ? `Total cut time: ${Math.round(totalMinsArchive)} min · Rush orders: ${rushCount}` : '';
+    archived.length ? `Estimated: ${Math.round(totalMinsArchive)} min · Actual pull: ${timeOrDash(archSums.pull)} · Actual cut: ${timeOrDash(archSums.cut)} · Actual total: ${timeOrDash(archSums.total)} · Rush orders: ${rushCount}` : '';
 
   const tbody = document.getElementById('archive-rows');
   if(!archived.length){
-    tbody.innerHTML=`<tr><td colspan="10" class="empty">No completed jobs found</td></tr>`;
+    tbody.innerHTML=`<tr><td colspan="14" class="empty">No completed jobs found</td></tr>`;
     return;
   }
   tbody.innerHTML = archived.map(j=>`
@@ -1446,11 +1464,13 @@ function renderArchive(){
       <td style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${j.material||'—'}${j.length?' '+j.length:''}</td>
       <td>${j.qty||'—'}</td>
       <td>${j.time?Math.round(j.time)+' min':'—'}</td>
-      <td>${j.actualTime?formatTimer(j.actualTime):'—'}</td>
+      <td>${timeOrDash(actualTimes(j).pull)}</td>
+      <td>${timeOrDash(actualTimes(j).cut)}</td>
+      <td>${timeOrDash(actualTimes(j).total)}</td>
       <td>${j.salesperson||'—'}</td>
       <td>${j.operator||'—'}</td>
       <td>${j.risk?riskBadge(j.risk):'—'}</td>
-      <td style="white-space:nowrap;">${j.completedAt?new Date(j.completedAt).toLocaleDateString([],{month:'2-digit',day:'2-digit',year:'2-digit'})+' '+new Date(j.completedAt).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}):'-'}</td>
+      <td style="white-space:normal;">${j.completedAt?new Date(j.completedAt).toLocaleDateString([],{month:'2-digit',day:'2-digit',year:'2-digit'})+' '+new Date(j.completedAt).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}):'-'}</td>
       <td><button class="btn" style="font-size:11px;padding:3px 8px;white-space:nowrap;color:#B45309;border-color:#FCD34D;" onclick="window.reactivateJob('${j.docId}')">↩ Reactivate</button></td>
     </tr>`).join('');
 }
@@ -1686,14 +1706,14 @@ window.exportArchiveCSV=function(){
   const rows = jobs.filter(j=>j.status==='done'&&j.completedAt&&j.completedAt>=twelveMonthsAgo)
     .sort((a,b)=>b.completedAt-a.completedAt);
   if(!rows.length){alert('No archived jobs to export.');return;}
-  const headers = ['Order #','Saw','Customer','Material','Length','Qty','Est. Time (min)','Actual Time','Due','Salesperson','Operator','Risk','Rush','Notes','Completed'];
+  const headers = ['Order #','Saw','Customer','Material','Length','Qty','Est. Time (min)','Actual Pull','Actual Cut','Actual Total','Due','Salesperson','Operator','Risk','Rush','Notes','Completed'];
   const csv = [headers.join(','),
     ...rows.map(j=>[
       j.order,j.saw,j.customer,
       `"${(j.material||'').replace(/"/g,'""')}"`,
       j.length||'',j.qty||'',
       Math.round(j.time||0),
-      j.actualTime?formatTimer(j.actualTime):'',
+      ...['pull','cut','total'].map(k=>actualTimes(j)[k]?formatTimer(actualTimes(j)[k]):''),
       j.due||'',j.salesperson||'',j.operator||'',
       j.risk||'',j.rush?'Yes':'No',
       `"${(j.notes||'').replace(/"/g,'""')}"`,
